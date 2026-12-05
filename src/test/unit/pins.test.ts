@@ -92,6 +92,20 @@ suite('libxr pins output', () => {
 		assert.strictEqual(categoryOf('OPA'), 'analog');
 		assert.strictEqual(categoryOf('EXTI'), 'gpio');
 		assert.strictEqual(categoryOf('OCTOSPIM'), 'memory');
+		assert.strictEqual(categoryOf('GPTMR'), 'timer');
+		assert.strictEqual(categoryOf('PWM'), 'timer');
+		assert.strictEqual(categoryOf('QEI'), 'timer');
+		assert.strictEqual(categoryOf('QEO'), 'timer');
+		assert.strictEqual(categoryOf('TRGM'), 'timer');
+		assert.strictEqual(categoryOf('ACMP'), 'analog');
+		assert.strictEqual(categoryOf('RDC'), 'analog');
+		assert.strictEqual(categoryOf('MCAN'), 'comm');
+		assert.strictEqual(categoryOf('USBPHY'), 'comm');
+		assert.strictEqual(categoryOf('SEI'), 'comm');
+		assert.strictEqual(categoryOf('XPI'), 'memory');
+		assert.strictEqual(categoryOf('JTAG'), 'system');
+		assert.strictEqual(categoryOf('EWDG'), 'system');
+		assert.strictEqual(categoryOf('SOC'), 'system');
 		assert.strictEqual(categoryOf('SOMETHING_NEW'), 'other');
 	});
 });
@@ -385,15 +399,23 @@ suite('pin layout view', () => {
 			source: { vendor: 'HPMicro', dataset: 'hpm_sdk' },
 			peripherals: {
 				UART0: { kind: 'UART', signals: { TXD: ['PA00'] } },
+				GPTMR0: { kind: 'GPTMR', signals: { COMP_1: ['PB08'] }, capabilities: ['pwm'] },
 				GPIOA: { kind: 'GPIO', signals: { P3: ['PA03'] } },
 			},
 			pins: [
 				{ position: '5', name: 'VDD_SOC', type: 'Power', signals: [] },
 				{ position: '7', name: 'PA03', type: 'GPIO', signals: ['GPIO_A_03'] },
 				{ position: '11', name: 'PA01', type: 'GPIO', signals: ['GPIO_A_01'] },
-				{ position: '12', name: 'PA00', type: 'GPIO', signals: ['UART0_TXD', 'GPIO_A_00'] },
+				{
+					position: '12',
+					name: 'PA00',
+					type: 'GPIO',
+					signals: ['UART0_TXD', 'ADC0_IN11', 'GPIO_A_00'],
+					modes: { UART0_TXD: 2, ADC0_IN11: null, GPIO_A_00: 0 },
+				},
 				{ position: '13', name: 'RESETN', type: 'Reset', signals: [] },
 				{ position: '14', name: 'WAKEUP', type: 'Wakeup', signals: [] },
+				{ position: '27', name: 'PB08', type: 'GPIO', signals: ['GPTMR0_COMP_1', 'GPIO_B_08'], modes: { GPTMR0_COMP_1: 1, GPIO_B_08: 0 } },
 				{ position: '35', name: 'XTALI', type: 'Clock', signals: [] },
 				{ position: '36', name: 'XTALO', type: 'Clock', signals: [] },
 			],
@@ -404,10 +426,12 @@ suite('pin layout view', () => {
 				sysconfig_file: 'boards/hpm5301evklite/tool_config.hpmpc',
 				assignments: {
 					PA00: { signal: 'UART0_TXD', peripheral: 'UART0', kind: 'UART', function: 'TXD', matched: true },
+					PB08: { signal: 'GPTMR0_COMP_1', peripheral: 'GPTMR0', kind: 'GPTMR', function: 'COMP_1', matched: true },
 					PA03: { signal: 'GPIO_A_03', peripheral: 'GPIOA', kind: 'GPIO', function: 'P3', matched: true },
 				},
 				peripherals: {
 					UART0: { kind: 'UART', pins: { TXD: 'PA00' } },
+					GPTMR0: { kind: 'GPTMR', pins: { COMP_1: 'PB08' } },
 					GPIOA: { kind: 'GPIO', pins: { P3: 'PA03' } },
 				},
 			},
@@ -422,7 +446,9 @@ suite('pin layout view', () => {
 		assert.strictEqual(byName('XTALI')?.className, 'special');
 		assert.strictEqual(byName('XTALO')?.className, 'special');
 		assert.strictEqual(byName('PA00')?.className, 'assigned cat-comm');
+		assert.strictEqual(byName('PB08')?.className, 'assigned cat-timer');
 		assert.strictEqual(byName('PA03')?.className, 'assigned cat-gpio');
+		assert.deepStrictEqual(hpmView.details['12'].entries[0].modes, { UART0_TXD: 2, ADC0_IN11: null, GPIO_A_00: 0 });
 	});
 
 	test('MSPM0 Ground pins are classified as power alongside Power pins', () => {

@@ -11,9 +11,9 @@ export type EntryDetail = {
 	type: string;
 	functions: PinFunction[];
 	gpioModes: string[];
-	// MSPM0: the IOMUX register of the pin and the mode of each signal.
+	// MSPM0: the IOMUX register of the pin; MSPM0/HPM: the mode or ALT number of each signal.
 	iomuxPincm?: number;
-	modes?: Record<string, number | string>;
+	modes?: Record<string, number | string | null>;
 	assigned?: PinsAssignment;
 };
 
