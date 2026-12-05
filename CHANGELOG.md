@@ -1,5 +1,14 @@
 # Change Log
 
+## [2.0.2]
+
+### Fixed
+
+- Pin layout view: classify unused HPM `GPIO` pins as `free` and MSPM0 `Ground` pins as `power`,
+  map HPM peripheral kinds (`GPTMR`, `PWM`, `QEI`, `QEO`, `TRGM`, `ACMP`, `RDC`, `MCAN`,
+  `USBPHY`, `SEI`, `XPI`, `JTAG`, `EWDG`, `SOC`) to their matching categories, and look up
+  underscore-keyed HPM ALT modes (ignoring `null` analog entries) in the pin inspector.
+
 ## [2.0.1]
 
 ### Added
