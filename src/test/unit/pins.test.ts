@@ -374,6 +374,63 @@ suite('pin layout view', () => {
 		assert.ok(plain.geometry.cells.every((candidate) => !candidate.className.startsWith('assigned')));
 		assert.strictEqual(cell('1').className === 'assigned', false);
 	});
+
+	test('HPM GPIO pins are free when unused and dedicated pins keep power and special classes', () => {
+		const hpmResult: PinsResult = {
+			model: 'HPM5301',
+			platform: 'hpm',
+			part: 'HPM5301',
+			package: 'QFN48',
+			pin_count: 48,
+			source: { vendor: 'HPMicro', dataset: 'hpm_sdk' },
+			peripherals: {
+				UART0: { kind: 'UART', signals: { TXD: ['PA00'] } },
+				GPIOA: { kind: 'GPIO', signals: { P3: ['PA03'] } },
+			},
+			pins: [
+				{ position: '5', name: 'VDD_SOC', type: 'Power', signals: [] },
+				{ position: '7', name: 'PA03', type: 'GPIO', signals: ['GPIO_A_03'] },
+				{ position: '11', name: 'PA01', type: 'GPIO', signals: ['GPIO_A_01'] },
+				{ position: '12', name: 'PA00', type: 'GPIO', signals: ['UART0_TXD', 'GPIO_A_00'] },
+				{ position: '13', name: 'RESETN', type: 'Reset', signals: [] },
+				{ position: '14', name: 'WAKEUP', type: 'Wakeup', signals: [] },
+				{ position: '35', name: 'XTALI', type: 'Clock', signals: [] },
+				{ position: '36', name: 'XTALO', type: 'Clock', signals: [] },
+			],
+			project: {
+				directory: '.',
+				source: 'boards/hpm5301evklite/tool_config.hpmpc',
+				libxr_config: null,
+				sysconfig_file: 'boards/hpm5301evklite/tool_config.hpmpc',
+				assignments: {
+					PA00: { signal: 'UART0_TXD', peripheral: 'UART0', kind: 'UART', function: 'TXD', matched: true },
+					PA03: { signal: 'GPIO_A_03', peripheral: 'GPIOA', kind: 'GPIO', function: 'P3', matched: true },
+				},
+				peripherals: {
+					UART0: { kind: 'UART', pins: { TXD: 'PA00' } },
+					GPIOA: { kind: 'GPIO', pins: { P3: 'PA03' } },
+				},
+			},
+		};
+		const hpmView = buildView(hpmResult);
+		const byName = (name: string) => hpmView.geometry.cells.find((candidate) => candidate.names.includes(name));
+		assert.strictEqual(byName('PA01')?.className, 'free');
+		assert.strictEqual(byName('PA01')?.legend, 'free');
+		assert.strictEqual(byName('VDD_SOC')?.className, 'power');
+		assert.strictEqual(byName('RESETN')?.className, 'special');
+		assert.strictEqual(byName('WAKEUP')?.className, 'special');
+		assert.strictEqual(byName('XTALI')?.className, 'special');
+		assert.strictEqual(byName('XTALO')?.className, 'special');
+		assert.strictEqual(byName('PA00')?.className, 'assigned cat-comm');
+		assert.strictEqual(byName('PA03')?.className, 'assigned cat-gpio');
+	});
+
+	test('MSPM0 Ground pins are classified as power alongside Power pins', () => {
+		const mspm0 = buildView(fixture('pins-mspm0g3507.json'));
+		const vss = mspm0.geometry.cells.find((candidate) => candidate.names.includes('VSS'));
+		assert.strictEqual(vss?.className, 'power');
+		assert.strictEqual(vss?.legend, 'power');
+	});
 });
 
 suite('pin layout project detection', () => {

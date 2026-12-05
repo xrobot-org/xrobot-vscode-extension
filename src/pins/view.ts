@@ -99,10 +99,10 @@ function cellClass(result: PinsResult, names: string[]): { className: string; le
 		}
 	}
 	const types = names.map((name) => result.pins.find((pin) => pin.name === name)?.type ?? '');
-	if (types.includes('Power')) {
+	if (types.includes('Power') || types.includes('Ground')) {
 		return { className: 'power', legend: 'power' };
 	}
-	if (types.some((type) => type !== 'I/O' && type !== 'Default' && type !== 'MonoIO')) {
+	if (types.some((type) => type !== 'I/O' && type !== 'Default' && type !== 'MonoIO' && type !== 'GPIO')) {
 		return { className: 'special', legend: 'special' };
 	}
 	return { className: 'free', legend: 'free' };
