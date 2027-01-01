@@ -204,7 +204,7 @@ export function parseRemoteModuleIds(raw: string): { ok: true; modules: string[]
 		if (!isValidRemoteModuleId(token)) {
 			return {
 				ok: false,
-				error: `Expected remote Module id as owner/Repo (CLI flags and local/... paths are not allowed): ${token}`,
+				error: `Expected remote Module id as owner/Repo: ${token}`,
 			};
 		}
 		if (!seen.has(token)) {

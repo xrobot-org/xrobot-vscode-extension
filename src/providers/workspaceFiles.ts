@@ -20,8 +20,7 @@ export function isProtectedSourceUrl(url: string): boolean {
 	return PROTECTED_SOURCE_URLS.includes(normalized);
 }
 
-// XRobot 1.0.2's project.relative() returns an absolute path (POSIX, Windows drive-letter,
-// or UNC share) for out-of-tree local Modules; keep those absolute instead of joining onto root.
+// Keep absolute paths (POSIX, Windows drive, or UNC) for out-of-tree local Modules.
 export function resolveBspPath(root: string, filePath: string): string {
 	if (path.isAbsolute(filePath) || /^[A-Za-z]:[\\/]/.test(filePath) || /^(?:\\\\[^\\]|\/\/[^\/])/.test(filePath)) {
 		return path.normalize(filePath);
@@ -253,9 +252,7 @@ function isValidLockedRemoteId(id: string): boolean {
 	return MODULE_SEGMENT_PATTERN.test(owner) && MODULE_SEGMENT_PATTERN.test(repo);
 }
 
-// Mirrors XRobot's `_load_lock` (`xrobot.lock` at the BSP root): `setup --leave-local`
-// validates named Module ids strictly against `lock["modules"]`, rejecting unlocked requests
-// that exist only in `Modules/modules.yaml` as well as `local:` entries.
+// Reads locked remote Modules from xrobot.lock (version 1).
 export function readLockedRemoteModules(lockFile: string): LockedModulesReadResult {
 	if (!fs.existsSync(lockFile)) {
 		return { ok: true, present: false, value: [] };

@@ -4,39 +4,32 @@
 
 ### Added
 
-- Lowered `engines.vscode` from `^1.108.0` to `^1.90.0` so compatible VS Code / Open VSX builds (`>= 1.90`) can install the extension.
-- Support `- path: <dir>` local Module requests in `Modules/modules.yaml`: parsed as
-  `local/<folder>` matching XRobot 1.0.2, displayed with their local path in the Modules
-  tree (read-only path node instead of remote ref picker), guarded in `editRepoVersion`,
-  and removable via `xrobot module remove local/<folder>`.
-- `Add local Module folder (xrobot module add --path)…` option in `Add Module Request`,
-  with a folder picker converting in-tree selections to POSIX relative paths.
-- `Leave local Module commits (xrobot setup --leave-local)` action in the XRobot view
-  Actions group, listing only locked remote Modules from `xrobot.lock` (excluding newly added
-  unlocked requests and `local:` entries) with strict `owner/Repo` validation so CLI flags
-  such as `--force` are never passed through.
-- Render `kind: "local"` entries in `Status -> Lock` with local path, in-tree/out-of-tree
-  status, and descriptive tooltips instead of `- ok`.
-- Unit tests covering `- path:` local requests, `resolveBspPath`, `kind: "local"` lock
-  entries, `moduleAddPath`, and `setup --leave-local`.
+- Local Module requests (`- path: <dir>`) in `Modules/modules.yaml`, shown as `local/<folder>`
+  with their local path in the Modules tree and removable with `xrobot module remove`.
+- `Add local Module folder…` option in `Add Module Request`, opening a folder picker that
+  stores selections inside the BSP as relative POSIX paths.
+- `Leave local Module commits (xrobot setup --leave-local)` action in the XRobot view Actions
+  group, listing locked remote Modules from `xrobot.lock`.
+- Local Module entries in `Status -> Lock` showing the local path and whether the folder is
+  inside or outside the BSP root.
 
 ### Fixed
 
-- Resolve out-of-tree local Module header paths cleanly when `xrobot describe` returns an
-  absolute path (POSIX or Windows drive-letter), instead of concatenating onto the BSP root.
+- Resolve out-of-tree local Module header paths returned as absolute paths instead of joining
+  them onto the BSP root.
 - Check `libxr` availability on startup for MSPM0 (`.syscfg`) and HPM (`app.yaml` +
-  `boards/*/*.hpmpc`) projects in addition to STM32 (`.ioc`).
-- Sort detected root-level `.ioc` files deterministically.
-- Update `createModuleWizard` completion message to mention `xrobot module add --path` +
-  `xrobot setup` for local use without requiring publishing first.
-- Remove dead `Platform: [STM32]` icon check in `fileIconId`.
+  `boards/*/*.hpmpc`) projects as well as STM32 (`.ioc`).
+- Sort detected root-level `.ioc` files alphabetically.
+- Mention local use via `xrobot module add --path` and `xrobot setup` in the new-Module
+  completion notification.
 
 ### Changed
 
-- Update `xrobot.libxr.package` description to mention HPM alongside MSPM0 and STM32.
-- Update `README.md` (ZH & EN) for HPM/MSPM0/STM32, `xrobot 1.0.2`, `libxr 6.0.2`,
-  `xrobot module add --path`, `xrobot setup --leave-local`, `XRobot: Generate LibXR Code`,
-  the Chinese Pin Layout controls paragraph, and the updated unit test count.
+- Lower `engines.vscode` from `^1.108.0` to `^1.90.0` so VS Code and Open VSX builds from 1.90
+  onward can install the extension.
+- Update the `xrobot.libxr.package` description and `README.md` for HPM, MSPM0, STM32,
+  `xrobot 1.0.2`, `libxr 6.0.2`, local Modules, `xrobot setup --leave-local`, and
+  `XRobot: Generate LibXR Code`.
 
 ## [2.0.2]
 

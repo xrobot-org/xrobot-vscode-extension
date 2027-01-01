@@ -306,7 +306,7 @@ export async function addRepo(refresh: Refresh): Promise<void> {
 		() => catalogModules(root),
 	);
 	const manual = '$(edit) Enter owner/Repo[@ref]…';
-	const localFolder = '$(folder) Add local Module folder (xrobot module add --path)…';
+	const localFolder = '$(folder) Add local Module folder…';
 	const picked = await vscode.window.showQuickPick(
 		[
 			...candidates.filter((c) => !requested.has(c.toLowerCase())).map((label) => ({ label })),
@@ -704,10 +704,9 @@ export async function createModuleWizard(): Promise<void> {
 	} catch {
 		// The CLI reported success; the output channel shows where it wrote.
 	}
-	// A BSP reads only the Modules in xrobot.lock; a local folder can be requested with
-	// `xrobot module add --path` + `xrobot setup`, or published to a source.
+	// A BSP reads only the Modules in xrobot.lock; request a local folder with `xrobot module add --path`.
 	void vscode.window.showInformationMessage(
-		`Created ${moduleDir}. To use it in a BSP, run \`xrobot module add --path\` + \`xrobot setup\` for local use, or publish it to a source; see ${moduleName}/README.md.`,
+		`Created ${moduleDir}. To use it locally, run xrobot module add --path and xrobot setup; see ${moduleName}/README.md.`,
 	);
 }
 

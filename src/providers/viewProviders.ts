@@ -1453,8 +1453,6 @@ export async function runLibxrGenerateCodeFromCurrent(): Promise<void> {
 	});
 }
 
-// Runs a tree action with the output channel revealed; a failure is reported with the
-// CLI's own message. Resolves with whether the command succeeded.
 export async function pickLeaveLocalTargets(root: string): Promise<string[] | undefined> {
 	const locked = readLockedRemoteModules(path.join(root, 'xrobot.lock'));
 	if (!locked.ok) {
@@ -1466,7 +1464,7 @@ export async function pickLeaveLocalTargets(root: string): Promise<string[] | un
 		return undefined;
 	}
 	if (locked.value.length === 0) {
-		void vscode.window.showInformationMessage('xrobot.lock has no locked remote Modules to move back.');
+		void vscode.window.showInformationMessage('No locked remote Modules in xrobot.lock.');
 		return undefined;
 	}
 	const described = await describeService.current(root);
@@ -1476,7 +1474,7 @@ export async function pickLeaveLocalTargets(root: string): Promise<string[] | un
 	);
 	const picked = await vscode.window.showQuickPick(items, {
 		canPickMany: true,
-		placeHolder: 'Select locked remote Module(s) from xrobot.lock to return to their locked commits (uncommitted edits are never force-discarded)',
+		placeHolder: 'Select Modules to move back to their locked commits',
 	});
 	if (!picked || picked.length === 0) {
 		return undefined;
@@ -1484,6 +1482,8 @@ export async function pickLeaveLocalTargets(root: string): Promise<string[] | un
 	return picked.map((item) => item.label).filter(isValidRemoteModuleId);
 }
 
+// Runs a tree action with the output channel revealed; a failure is reported with the
+// CLI's own message. Resolves with whether the command succeeded.
 export async function runCli(request?: CliRunRequest): Promise<boolean> {
 	const root = getWorkspaceRoot();
 	if (!root || !request) {
