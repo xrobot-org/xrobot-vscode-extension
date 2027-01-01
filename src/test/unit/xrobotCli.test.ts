@@ -16,6 +16,8 @@ import {
 	resolveInvocation,
 	startInvocation,
 	valuePath,
+	isValidRemoteModuleId,
+	parseRemoteModuleIds,
 	xrobotArgs,
 	type Invocation,
 } from '../../cli/xrobotCli';
@@ -62,9 +64,28 @@ suite('xrobot argument builders', () => {
 		assert.deepStrictEqual(xrobotArgs.setup(root, { kind: 'frozen' }), ['-C', root, 'setup', '--frozen']);
 		assert.deepStrictEqual(xrobotArgs.setup(root, { kind: 'update' }), ['-C', root, 'setup', '--update']);
 		assert.deepStrictEqual(xrobotArgs.setup(root, { kind: 'update', modules: ['a/B'] }), ['-C', root, 'setup', '--update', 'a/B']);
+		assert.deepStrictEqual(xrobotArgs.setup(root, { kind: 'leave-local', modules: ['a/B'] }), ['-C', root, 'setup', '--leave-local', 'a/B']);
+		assert.deepStrictEqual(xrobotArgs.setup(root, { kind: 'leave-local', modules: ['a/B', 'c/D'], force: true }), [
+			'-C', root, 'setup', '--leave-local', '-f', 'a/B', 'c/D',
+		]);
 		assert.deepStrictEqual(xrobotArgs.format(root, true), ['-C', root, 'format', '--check']);
 		assert.deepStrictEqual(xrobotArgs.moduleAdd(root, 'xrobot-org/BlinkLED@same'), ['-C', root, 'module', 'add', 'xrobot-org/BlinkLED@same']);
+		assert.deepStrictEqual(xrobotArgs.moduleAddPath(root, 'Modules/local/Heartbeat'), ['-C', root, 'module', 'add', '--path', 'Modules/local/Heartbeat']);
 		assert.deepStrictEqual(xrobotArgs.moduleRemove(root, 'xrobot-org/BlinkLED'), ['-C', root, 'module', 'remove', 'xrobot-org/BlinkLED']);
+		assert.deepStrictEqual(xrobotArgs.moduleRemove(root, 'local/Heartbeat'), ['-C', root, 'module', 'remove', 'local/Heartbeat']);
+		assert.throws(() => xrobotArgs.setup(root, { kind: 'leave-local', modules: [] }), /requires at least one/);
+		for (const bad of ['--force', '-f', '--leave-local', 'local/Heartbeat', '../Heartbeat', '-owner/Repo', 'owner/-Repo', 'plain']) {
+			assert.strictEqual(isValidRemoteModuleId(bad), false, `expected invalid: ${bad}`);
+			assert.throws(() => xrobotArgs.setup(root, { kind: 'leave-local', modules: [bad] }), /Invalid remote Module id/);
+			assert.throws(() => xrobotArgs.setup(root, { kind: 'update', modules: [bad] }), /Invalid remote Module id/);
+		}
+		assert.deepStrictEqual(parseRemoteModuleIds('xrobot-org/BlinkLED, a/B  xrobot-org/BlinkLED'), {
+			ok: true,
+			modules: ['xrobot-org/BlinkLED', 'a/B'],
+		});
+		assert.strictEqual(parseRemoteModuleIds('xrobot-org/BlinkLED --force').ok, false);
+		assert.strictEqual(parseRemoteModuleIds('xrobot-org/BlinkLED -f').ok, false);
+		assert.strictEqual(parseRemoteModuleIds('local/Heartbeat').ok, false);
 	});
 
 	test('instance verbs: -c before the action, JSON value as one element, --if-match', () => {

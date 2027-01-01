@@ -3,7 +3,7 @@
   "publisher": "XRobot",
   "displayName": "XRobot",
   "description": "VS Code extension for XRobot",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "icon": "media/xrobot.png",
   "repository": {
     "type": "git",
@@ -12,7 +12,7 @@
   "homepage": "https://xrobot.work/",
   "license": "Apache-2.0",
   "engines": {
-    "vscode": "^1.108.0"
+    "vscode": "^1.90.0"
   },
   "categories": [
     "Other"
@@ -233,7 +233,7 @@
         "xrobot.libxr.package": {
           "type": "string",
           "default": "",
-          "description": "Overrides the package of the chip in the pin layout (for an MSPM0: LQFP-64, PM, VQFN-48, ...). Leave empty: an MSPM0 takes it from its SysConfig project (the .syscfg) and an STM32 from its model."
+          "description": "Overrides the package of the chip in the pin layout (for an MSPM0: LQFP-64, PM, VQFN-48, ...; for an HPM: LQFP100, BGA196, ...). Leave empty: an MSPM0 takes it from its SysConfig project (the .syscfg), an STM32 from its model, and an HPM from its .hpmpc project."
         },
         "xrobot.libxr.configPath": {
           "type": "string",
@@ -276,7 +276,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "22.x",
-    "@types/vscode": "^1.108.0",
+    "@types/vscode": "^1.90.0",
     "@vscode/test-cli": "^0.0.12",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "2.24.0",

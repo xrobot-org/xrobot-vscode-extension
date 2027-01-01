@@ -19,9 +19,12 @@ export type DescribeHeader = {
 
 export type DescribeLockModule = {
 	id: string;
+	kind?: 'remote' | 'local' | string;
 	commit: string | null;
 	head: string | null;
 	status: 'ok' | 'missing' | 'mismatch' | 'broken' | string;
+	path?: string;
+	in_tree?: boolean;
 };
 
 export type DescribeLock = {

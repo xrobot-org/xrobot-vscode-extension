@@ -20,10 +20,10 @@ import {
 	type DescribeResult,
 	type ValueTree,
 } from './describeModel';
-import { readModuleRequests, readSources } from './workspaceFiles';
+import { buildLeaveLocalQuickPickItems, readLockedRemoteModules, readModuleRequests, readSources, resolveBspPath } from './workspaceFiles';
 import { flashMapSize, formatAddress, formatBytes, formatRun, readFlashMap, type FlashMap } from './flashMap';
 import { canSwitchConstructor, type InstanceEditTarget } from './instanceEditor';
-import { libxrArgs, xrobotArgs, type PathSegment } from '../cli/xrobotCli';
+import { isValidRemoteModuleId, libxrArgs, xrobotArgs, type PathSegment } from '../cli/xrobotCli';
 import { describeService, getWorkspaceRoot, isXrobotBsp, reportOutcome, runLogged, type DescribeOutcome } from '../cliHost';
 import { REMOTE_VERSION_DEFAULT_LABEL } from '../uiText';
 import { detectPinsProject } from '../pins/project';
@@ -40,6 +40,8 @@ export type CliRunRequest = {
 	promptInput?: boolean;
 	inputPrompt?: string;
 	defaultInput?: string;
+	requireInput?: boolean;
+	pickLeaveLocalModules?: boolean;
 };
 
 export type OpenFileTarget = {
@@ -436,6 +438,16 @@ export class XrobotTreeProvider implements vscode.TreeDataProvider<TreeNode> {
 
 		const lock = describe.lock;
 		const lockChildren: TreeNode[] = lock.modules.map((mod) => {
+			if (mod.kind === 'local') {
+				const localPath = mod.path ?? '-';
+				const outside = mod.in_tree === false;
+				const location = outside ? 'outside BSP root' : 'inside BSP root';
+				const description = `local · ${localPath} (${mod.status}${outside ? ', outside BSP' : ''})`;
+				return messageNode(mod.id, description, {
+					iconId: statusIconId(mod.status),
+					tooltip: `${mod.id}\nlocal path: ${localPath}\n${location}\nstatus: ${mod.status}`,
+				});
+			}
 			const head = mod.head && mod.head !== mod.commit ? `, head ${shortCommit(mod.head)}` : '';
 			return messageNode(mod.id, `${shortCommit(mod.commit)} ${mod.status}${head}`, {
 				iconId: statusIconId(mod.status),
@@ -514,7 +526,7 @@ export class XrobotTreeProvider implements vscode.TreeDataProvider<TreeNode> {
 		const module = describe.modules[instance.module];
 		const children: TreeNode[] = [];
 		if (module?.header) {
-			children.push(fileNode(`module: ${instance.module}`, path.join(root, module.header), module.header, 'none', { description: module.class }));
+			children.push(fileNode(`module: ${instance.module}`, resolveBspPath(root, module.header), module.header, 'none', { description: module.class }));
 		} else {
 			children.push(messageNode(`module: ${instance.module}`, 'not in the locked sources', { iconId: 'warning' }));
 		}
@@ -614,23 +626,31 @@ export class XrobotTreeProvider implements vscode.TreeDataProvider<TreeNode> {
 		for (const request of requests.value) {
 			const key = request.id.toLowerCase();
 			const children: TreeNode[] = [
-				opNode(`version: ${request.ref ?? REMOTE_VERSION_DEFAULT_LABEL}`, 'xrobot.editRepoVersion', [request.id], undefined, 'versions'),
+				request.local
+					? messageNode(`path: ${request.path ?? '-'}`, 'local Module', { iconId: 'folder' })
+					: opNode(`version: ${request.ref ?? REMOTE_VERSION_DEFAULT_LABEL}`, 'xrobot.editRepoVersion', [request.id], undefined, 'versions'),
 			];
 			const locked = describe?.lock.modules.find((m) => m.id.toLowerCase() === key);
 			if (locked) {
-				children.push(messageNode(`locked: ${shortCommit(locked.commit)}`, locked.status, { iconId: statusIconId(locked.status) }));
+				if (locked.kind === 'local') {
+					const outside = locked.in_tree === false ? ', outside BSP' : '';
+					children.push(messageNode(`local: ${locked.path ?? '-'}`, `${locked.status}${outside}`, { iconId: statusIconId(locked.status) }));
+				} else {
+					children.push(messageNode(`locked: ${shortCommit(locked.commit)}`, locked.status, { iconId: statusIconId(locked.status) }));
+				}
 			} else if (describe) {
 				children.push(messageNode('not in xrobot.lock', undefined, { iconId: 'warning' }));
 			}
 			const described = describe ? Object.values(describe.modules).find((m) => m.id.toLowerCase() === key) : undefined;
 			if (described?.header) {
-				children.push(fileNode('module header', path.join(root, described.header), described.header, 'none'));
+				children.push(fileNode('module header', resolveBspPath(root, described.header), described.header, 'none'));
 			}
 			if (described?.error) {
 				children.push(messageNode(`interface error: ${described.error}`, undefined, { iconId: 'error', tooltip: described.error }));
 			}
 			children.push(opNode('remove (xrobot module remove)', 'xrobot.deleteRepo', [request.id], undefined, 'trash'));
-			nodes.push(groupNode(request.id, children, false, request.ref ?? REMOTE_VERSION_DEFAULT_LABEL, { iconId: 'package' }));
+			const description = request.local ? `path: ${request.path ?? '-'}` : request.ref ?? REMOTE_VERSION_DEFAULT_LABEL;
+			nodes.push(groupNode(request.id, children, false, description, { iconId: request.local ? 'folder' : 'package' }));
 		}
 		if (requests.value.length === 0) {
 			nodes.push(messageNode('(no Module requests)'));
@@ -694,6 +714,11 @@ export class XrobotTreeProvider implements vscode.TreeDataProvider<TreeNode> {
 				label: 'xrobot setup --update',
 				tool: 'xrobot',
 				args: xrobotArgs.setup(root, { kind: 'update' }),
+			}),
+			actionNode('Leave local Module commits (xrobot setup --leave-local)', {
+				label: 'xrobot setup --leave-local',
+				tool: 'xrobot',
+				pickLeaveLocalModules: true,
 			}),
 			actionNode('Regenerate header (xrobot gen)', { label: 'xrobot gen', tool: 'xrobot', args: xrobotArgs.gen(root) }),
 			actionNode('Check config layout (xrobot format --check)', {
@@ -1213,9 +1238,6 @@ function fileIconId(node: FileNode): string {
 	if (!node.exists) {
 		return 'warning';
 	}
-	if (node.label.startsWith('Platform: [STM32]')) {
-		return 'chip';
-	}
 	if (node.label === 'Config File') {
 		return 'json';
 	}
@@ -1270,7 +1292,8 @@ export function detectIocFiles(root: string): string[] {
 		return fs
 			.readdirSync(root, { withFileTypes: true })
 			.filter((d) => d.isFile() && d.name.toLowerCase().endsWith('.ioc'))
-			.map((d) => d.name);
+			.map((d) => d.name)
+			.sort();
 	} catch {
 		return [];
 	}
@@ -1430,12 +1453,50 @@ export async function runLibxrGenerateCodeFromCurrent(): Promise<void> {
 	});
 }
 
+export async function pickLeaveLocalTargets(root: string): Promise<string[] | undefined> {
+	const locked = readLockedRemoteModules(path.join(root, 'xrobot.lock'));
+	if (!locked.ok) {
+		void vscode.window.showErrorMessage(`Cannot read xrobot.lock: ${locked.error}`);
+		return undefined;
+	}
+	if (!locked.present) {
+		void vscode.window.showWarningMessage('xrobot.lock does not exist; run "Setup (xrobot setup)" first.');
+		return undefined;
+	}
+	if (locked.value.length === 0) {
+		void vscode.window.showInformationMessage('No locked remote Modules in xrobot.lock.');
+		return undefined;
+	}
+	const described = await describeService.current(root);
+	const items = buildLeaveLocalQuickPickItems(
+		locked.value,
+		described.ok ? described.value.lock?.modules : undefined,
+	);
+	const picked = await vscode.window.showQuickPick(items, {
+		canPickMany: true,
+		placeHolder: 'Select Modules to move back to their locked commits',
+	});
+	if (!picked || picked.length === 0) {
+		return undefined;
+	}
+	return picked.map((item) => item.label).filter(isValidRemoteModuleId);
+}
+
 // Runs a tree action with the output channel revealed; a failure is reported with the
 // CLI's own message. Resolves with whether the command succeeded.
 export async function runCli(request?: CliRunRequest): Promise<boolean> {
 	const root = getWorkspaceRoot();
 	if (!root || !request) {
 		return false;
+	}
+	if (request.pickLeaveLocalModules) {
+		const modules = await pickLeaveLocalTargets(root);
+		if (!modules || modules.length === 0) {
+			return false;
+		}
+		const leaveArgs = xrobotArgs.setup(root, { kind: 'leave-local', modules });
+		const outcome = await runLogged(request.tool, leaveArgs, root, { reveal: true });
+		return reportOutcome(request.label, outcome);
 	}
 	const args = [...(request.args ?? [])];
 	if (request.promptInput) {
@@ -1444,6 +1505,9 @@ export async function runCli(request?: CliRunRequest): Promise<boolean> {
 			value: request.defaultInput ?? '',
 		});
 		if (userInput === undefined) {
+			return false;
+		}
+		if (request.requireInput && !userInput.trim()) {
 			return false;
 		}
 		if (userInput.trim()) {
