@@ -23,7 +23,8 @@ import {
 import { shouldRegenerate, type DescribeInstance, type DescribeResult } from '../providers/describeModel';
 import { editInstanceInteractively, type InstanceEditTarget } from '../providers/instanceEditor';
 import { detectIocFiles } from '../providers/viewProviders';
-import { editSource, isProtectedSourceUrl, readModuleRequests, readSources, type ModuleRequest, type SourceEdit } from '../providers/workspaceFiles';
+import { detectPinsProject } from '../pins/project';
+import { editSource, isProtectedSourceUrl, readModuleRequests, readSources, type ModuleRequest, type SourceEdit, isInsideBspRoot } from '../providers/workspaceFiles';
 import { REMOTE_VERSION_DEFAULT_LABEL } from '../uiText';
 
 type Refresh = () => void;
@@ -265,7 +266,11 @@ async function pickRequest(root: string, placeHolder: string): Promise<ModuleReq
 		return undefined;
 	}
 	const picked = await vscode.window.showQuickPick(
-		requests.map((request) => ({ label: request.id, description: request.ref ?? REMOTE_VERSION_DEFAULT_LABEL, request })),
+		requests.map((request) => ({
+			label: request.id,
+			description: request.local ? `path: ${request.path}` : request.ref ?? REMOTE_VERSION_DEFAULT_LABEL,
+			request,
+		})),
 		{ placeHolder },
 	);
 	return picked?.request;
@@ -301,11 +306,37 @@ export async function addRepo(refresh: Refresh): Promise<void> {
 		() => catalogModules(root),
 	);
 	const manual = '$(edit) Enter owner/Repo[@ref]…';
+	const localFolder = '$(folder) Add local Module folder (xrobot module add --path)…';
 	const picked = await vscode.window.showQuickPick(
-		[...candidates.filter((c) => !requested.has(c.toLowerCase())).map((label) => ({ label })), { label: manual }],
-		{ placeHolder: 'Module to request (from the catalogs in Modules/sources.yaml)' },
+		[
+			...candidates.filter((c) => !requested.has(c.toLowerCase())).map((label) => ({ label })),
+			{ label: localFolder },
+			{ label: manual },
+		],
+		{ placeHolder: 'Module to request (from the catalogs in Modules/sources.yaml, or a local folder)' },
 	);
 	if (!picked) {
+		return;
+	}
+	if (picked.label === localFolder) {
+		const selected = await vscode.window.showOpenDialog({
+			canSelectFiles: false,
+			canSelectFolders: true,
+			canSelectMany: false,
+			defaultUri: vscode.Uri.file(root),
+			openLabel: 'Request Local Module',
+		});
+		if (!selected || selected.length === 0) {
+			return;
+		}
+		const chosenAbs = selected[0].fsPath;
+		const insideRoot = isInsideBspRoot(root, chosenAbs);
+		const modulePath = (insideRoot ? path.relative(root, chosenAbs) : chosenAbs).replace(/\\/g, '/');
+		const outcome = await runLogged('xrobot', xrobotArgs.moduleAddPath(root, modulePath), root);
+		if (reportOutcome('xrobot module add --path', outcome)) {
+			void vscode.window.showInformationMessage(lastLine(outcome.stdout) ?? `Added local Module ${modulePath}`);
+		}
+		refresh();
 		return;
 	}
 	let request = picked.label;
@@ -401,6 +432,12 @@ export async function editRepoVersion(refresh: Refresh, id?: string): Promise<vo
 		if (id !== undefined && requests) {
 			void vscode.window.showWarningMessage(`${id} is no longer requested in Modules/modules.yaml.`);
 		}
+		return;
+	}
+	if (request.local) {
+		void vscode.window.showInformationMessage(
+			`${request.id} is a local Module (path: ${request.path}) and has no remote ref.`,
+		);
 		return;
 	}
 	if (!request.plain) {
@@ -667,10 +704,10 @@ export async function createModuleWizard(): Promise<void> {
 	} catch {
 		// The CLI reported success; the output channel shows where it wrote.
 	}
-	// A BSP reads only the Modules in xrobot.lock, so the new folder does not appear in the
-	// XRobot view until it is published and requested; the generated README says how.
+	// A BSP reads only the Modules in xrobot.lock; a local folder can be requested with
+	// `xrobot module add --path` + `xrobot setup`, or published to a source.
 	void vscode.window.showInformationMessage(
-		`Created ${moduleDir}. The XRobot view lists only Modules from xrobot.lock; ${moduleName}/README.md describes how a BSP uses the Module.`,
+		`Created ${moduleDir}. To use it in a BSP, run \`xrobot module add --path\` + \`xrobot setup\` for local use, or publish it to a source; see ${moduleName}/README.md.`,
 	);
 }
 
@@ -696,7 +733,7 @@ export async function checkDependencies(extensionDir: string): Promise<void> {
 		// `pip install` without -U keeps an installed xrobot 0.x, which has no xrobot.cli.
 		problems.push(`xrobot CLI unavailable: ${version.message ?? 'unknown error'} (xrobot 1.0 or later: pip install -U xrobot)`);
 	}
-	if (detectIocFiles(root).length > 0) {
+	if (detectPinsProject(root, detectIocFiles(root)) !== undefined) {
 		const libxr = invocationFor('libxr', root, env);
 		const available =
 			libxr && (libxr.prefix.length === 0 || (await pythonHasModule(libxr.command, 'libxr.__main__', extensionDir, env)));

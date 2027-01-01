@@ -1,5 +1,43 @@
 # Change Log
 
+## [2.0.3]
+
+### Added
+
+- Lowered `engines.vscode` from `^1.108.0` to `^1.90.0` so compatible VS Code / Open VSX builds (`>= 1.90`) can install the extension.
+- Support `- path: <dir>` local Module requests in `Modules/modules.yaml`: parsed as
+  `local/<folder>` matching XRobot 1.0.2, displayed with their local path in the Modules
+  tree (read-only path node instead of remote ref picker), guarded in `editRepoVersion`,
+  and removable via `xrobot module remove local/<folder>`.
+- `Add local Module folder (xrobot module add --path)…` option in `Add Module Request`,
+  with a folder picker converting in-tree selections to POSIX relative paths.
+- `Leave local Module commits (xrobot setup --leave-local)` action in the XRobot view
+  Actions group, listing only locked remote Modules from `xrobot.lock` (excluding newly added
+  unlocked requests and `local:` entries) with strict `owner/Repo` validation so CLI flags
+  such as `--force` are never passed through.
+- Render `kind: "local"` entries in `Status -> Lock` with local path, in-tree/out-of-tree
+  status, and descriptive tooltips instead of `- ok`.
+- Unit tests covering `- path:` local requests, `resolveBspPath`, `kind: "local"` lock
+  entries, `moduleAddPath`, and `setup --leave-local`.
+
+### Fixed
+
+- Resolve out-of-tree local Module header paths cleanly when `xrobot describe` returns an
+  absolute path (POSIX or Windows drive-letter), instead of concatenating onto the BSP root.
+- Check `libxr` availability on startup for MSPM0 (`.syscfg`) and HPM (`app.yaml` +
+  `boards/*/*.hpmpc`) projects in addition to STM32 (`.ioc`).
+- Sort detected root-level `.ioc` files deterministically.
+- Update `createModuleWizard` completion message to mention `xrobot module add --path` +
+  `xrobot setup` for local use without requiring publishing first.
+- Remove dead `Platform: [STM32]` icon check in `fileIconId`.
+
+### Changed
+
+- Update `xrobot.libxr.package` description to mention HPM alongside MSPM0 and STM32.
+- Update `README.md` (ZH & EN) for HPM/MSPM0/STM32, `xrobot 1.0.2`, `libxr 6.0.2`,
+  `xrobot module add --path`, `xrobot setup --leave-local`, `XRobot: Generate LibXR Code`,
+  the Chinese Pin Layout controls paragraph, and the updated unit test count.
+
 ## [2.0.2]
 
 ### Fixed

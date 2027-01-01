@@ -173,7 +173,53 @@ export function userScriptDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.P
 // ---------------------------------------------------------------------------------------
 // Argument builders. Each value is one argv element; paths are absolute.
 
-export type SetupMode = { kind: 'plain' } | { kind: 'frozen' } | { kind: 'update'; modules?: string[] };
+const MODULE_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
+
+export function isValidRemoteModuleId(id: string): boolean {
+	if (!id || id.startsWith('-')) {
+		return false;
+	}
+	const parts = id.split('/');
+	if (parts.length !== 2) {
+		return false;
+	}
+	const [owner, repo] = parts;
+	if (owner === 'local' || owner === '.' || owner === '..' || repo === '.' || repo === '..') {
+		return false;
+	}
+	if (owner.startsWith('-') || repo.startsWith('-')) {
+		return false;
+	}
+	return MODULE_SEGMENT_RE.test(owner) && MODULE_SEGMENT_RE.test(repo);
+}
+
+export function parseRemoteModuleIds(raw: string): { ok: true; modules: string[] } | { ok: false; error: string } {
+	const tokens = raw.trim().split(/[\s,]+/).filter(Boolean);
+	if (tokens.length === 0) {
+		return { ok: false, error: 'Enter at least one remote Module id (owner/Repo)' };
+	}
+	const seen = new Set<string>();
+	const modules: string[] = [];
+	for (const token of tokens) {
+		if (!isValidRemoteModuleId(token)) {
+			return {
+				ok: false,
+				error: `Expected remote Module id as owner/Repo (CLI flags and local/... paths are not allowed): ${token}`,
+			};
+		}
+		if (!seen.has(token)) {
+			seen.add(token);
+			modules.push(token);
+		}
+	}
+	return { ok: true, modules };
+}
+
+export type SetupMode =
+	| { kind: 'plain' }
+	| { kind: 'frozen' }
+	| { kind: 'update'; modules?: string[] }
+	| { kind: 'leave-local'; modules: string[]; force?: boolean };
 
 export const xrobotArgs = {
 	init: (root: string): string[] => ['-C', root, 'init'],
@@ -184,7 +230,22 @@ export const xrobotArgs = {
 		if (mode.kind === 'frozen') {
 			args.push('--frozen');
 		} else if (mode.kind === 'update') {
+			for (const mod of mode.modules ?? []) {
+				if (!isValidRemoteModuleId(mod)) {
+					throw new Error(`Invalid remote Module id for setup --update: ${mod}`);
+				}
+			}
 			args.push('--update', ...(mode.modules ?? []));
+		} else if (mode.kind === 'leave-local') {
+			if (mode.modules.length === 0) {
+				throw new Error('setup --leave-local requires at least one remote Module id');
+			}
+			for (const mod of mode.modules) {
+				if (!isValidRemoteModuleId(mod)) {
+					throw new Error(`Invalid remote Module id for setup --leave-local: ${mod}`);
+				}
+			}
+			args.push('--leave-local', ...(mode.force ? ['-f'] : []), ...mode.modules);
 		}
 		return args;
 	},
@@ -201,6 +262,7 @@ export const xrobotArgs = {
 		'-C', root, 'instance', '-c', config, 'rename', id, newId,
 	],
 	moduleAdd: (root: string, request: string): string[] => ['-C', root, 'module', 'add', request],
+	moduleAddPath: (root: string, modulePath: string): string[] => ['-C', root, 'module', 'add', '--path', modulePath],
 	moduleRemove: (root: string, identity: string): string[] => ['-C', root, 'module', 'remove', identity],
 	// `xrobot source` reads Modules/sources.yaml relative to the working directory by
 	// default; the path is passed explicitly (before the sub-command, where the CLI takes it).

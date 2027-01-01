@@ -47,6 +47,31 @@ suite('parseDescribeOutput', () => {
 		assert.deepStrictEqual(d.instances[0].candidates.led, ['LED_B', 'LED_R']);
 	});
 
+	test('preserves local module fields in lock entries', () => {
+		const data = JSON.parse(FIXTURE);
+		data.lock.modules.push({
+			id: 'local/Heartbeat',
+			kind: 'local',
+			commit: null,
+			head: null,
+			status: 'ok',
+			path: '../shared/Heartbeat',
+			in_tree: false,
+		});
+		const parsed = parseDescribeOutput(JSON.stringify(data));
+		assert.ok(parsed.ok);
+		const local = parsed.value.lock.modules.find((m) => m.id === 'local/Heartbeat');
+		assert.deepStrictEqual(local, {
+			id: 'local/Heartbeat',
+			kind: 'local',
+			commit: null,
+			head: null,
+			status: 'ok',
+			path: '../shared/Heartbeat',
+			in_tree: false,
+		});
+	});
+
 	test('rejects other schemas, non-objects and invalid JSON', () => {
 		const other = parseDescribeOutput(JSON.stringify({ ...JSON.parse(FIXTURE), schema: 2 }));
 		assert.ok(!other.ok && /schema 2/.test(other.error));
