@@ -39,9 +39,9 @@ export type PinsPin = {
 	signals: string[];
 	// STM32: Input, Output, Analog, EVENTOUT, EXTI.
 	gpio_modes?: string[];
-	// MSPM0: the IOMUX register of the pin and the mode of each signal.
+	// MSPM0: the IOMUX register of the pin; MSPM0/HPM: the mode or ALT number of each signal.
 	iomux_pincm?: number | null;
-	modes?: Record<string, number | string>;
+	modes?: Record<string, number | string | null>;
 };
 
 export type PinsPeripheral = {
@@ -161,16 +161,19 @@ export type Category = 'comm' | 'timer' | 'analog' | 'gpio' | 'system' | 'memory
 
 const CATEGORY_OF: Record<string, Category> = {
 	USART: 'comm', UART: 'comm', LPUART: 'comm', SPI: 'comm', I2C: 'comm', I2S: 'comm', I3C: 'comm',
-	CAN: 'comm', FDCAN: 'comm', CANFD: 'comm', USB: 'comm', USB_OTG: 'comm', USB_DRD: 'comm', USBFS: 'comm',
-	ETH: 'comm', UCPD: 'comm', SDMMC: 'comm', SDIO: 'comm', SAI: 'comm', SPDIFRX: 'comm', CEC: 'comm',
+	CAN: 'comm', FDCAN: 'comm', CANFD: 'comm', MCAN: 'comm', USB: 'comm', USB_OTG: 'comm',
+	USB_DRD: 'comm', USBFS: 'comm', USBPHY: 'comm', ETH: 'comm', UCPD: 'comm', SDMMC: 'comm',
+	SDIO: 'comm', SAI: 'comm', SEI: 'comm', SPDIFRX: 'comm', CEC: 'comm',
 	TIM: 'timer', LPTIM: 'timer', HRTIM: 'timer', TIMA: 'timer', TIMG: 'timer', TIMX: 'timer',
-	ADC: 'analog', DAC: 'analog', COMP: 'analog', OPAMP: 'analog', OPA: 'analog', GPAMP: 'analog',
-	VREF: 'analog', VREFBUF: 'analog', ANALOG: 'analog', DFSDM: 'analog', SDADC: 'analog',
+	GPTMR: 'timer', PWM: 'timer', QEI: 'timer', QEO: 'timer', TRGM: 'timer',
+	ADC: 'analog', DAC: 'analog', COMP: 'analog', ACMP: 'analog', OPAMP: 'analog', OPA: 'analog',
+	GPAMP: 'analog', RDC: 'analog', VREF: 'analog', VREFBUF: 'analog', ANALOG: 'analog',
+	DFSDM: 'analog', SDADC: 'analog',
 	GPIO: 'gpio', EXTI: 'gpio',
 	RCC: 'system', SYS: 'system', DEBUG: 'system', DEBUGSS: 'system', SYSCTL: 'system', PWR: 'system',
-	RTC: 'system', TAMP: 'system', BOOT: 'system',
+	RTC: 'system', TAMP: 'system', BOOT: 'system', JTAG: 'system', EWDG: 'system', SOC: 'system',
 	FMC: 'memory', FSMC: 'memory', QUADSPI: 'memory', OCTOSPI: 'memory', OCTOSPIM: 'memory',
-	XSPI: 'memory', HSPI: 'memory',
+	XSPI: 'memory', XPI: 'memory', HSPI: 'memory',
 };
 
 export function categoryOf(kind: string): Category {

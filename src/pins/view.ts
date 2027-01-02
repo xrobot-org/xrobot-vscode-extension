@@ -11,9 +11,9 @@ export type EntryDetail = {
 	type: string;
 	functions: PinFunction[];
 	gpioModes: string[];
-	// MSPM0: the IOMUX register of the pin and the mode of each signal.
+	// MSPM0: the IOMUX register of the pin; MSPM0/HPM: the mode or ALT number of each signal.
 	iomuxPincm?: number;
-	modes?: Record<string, number | string>;
+	modes?: Record<string, number | string | null>;
 	assigned?: PinsAssignment;
 };
 
@@ -99,10 +99,10 @@ function cellClass(result: PinsResult, names: string[]): { className: string; le
 		}
 	}
 	const types = names.map((name) => result.pins.find((pin) => pin.name === name)?.type ?? '');
-	if (types.includes('Power')) {
+	if (types.includes('Power') || types.includes('Ground')) {
 		return { className: 'power', legend: 'power' };
 	}
-	if (types.some((type) => type !== 'I/O' && type !== 'Default' && type !== 'MonoIO')) {
+	if (types.some((type) => type !== 'I/O' && type !== 'Default' && type !== 'MonoIO' && type !== 'GPIO')) {
 		return { className: 'special', legend: 'special' };
 	}
 	return { className: 'free', legend: 'free' };

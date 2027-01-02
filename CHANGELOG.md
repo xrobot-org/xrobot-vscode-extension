@@ -1,5 +1,45 @@
 # Change Log
 
+## [2.0.3]
+
+### Added
+
+- Local Module requests (`- path: <dir>`) in `Modules/modules.yaml`, shown as `local/<folder>`
+  with their local path in the Modules tree and removable with `xrobot module remove`.
+- `Add local Module folder…` option in `Add Module Request`, opening a folder picker that
+  stores selections inside the BSP as relative POSIX paths.
+- `Leave local Module commits (xrobot setup --leave-local)` action in the XRobot view Actions
+  group, listing locked remote Modules from `xrobot.lock`.
+- Local Module entries in `Status -> Lock` showing the local path and whether the folder is
+  inside or outside the BSP root.
+
+### Fixed
+
+- Resolve out-of-tree local Module header paths returned as absolute paths instead of joining
+  them onto the BSP root.
+- Check `libxr` availability on startup for MSPM0 (`.syscfg`) and HPM (`app.yaml` +
+  `boards/*/*.hpmpc`) projects as well as STM32 (`.ioc`).
+- Sort detected root-level `.ioc` files alphabetically.
+- Mention local use via `xrobot module add --path` and `xrobot setup` in the new-Module
+  completion notification.
+
+### Changed
+
+- Lower `engines.vscode` from `^1.108.0` to `^1.90.0` so VS Code and Open VSX builds from 1.90
+  onward can install the extension.
+- Update the `xrobot.libxr.package` description and `README.md` for HPM, MSPM0, STM32,
+  `xrobot 1.0.2`, `libxr 6.0.2`, local Modules, `xrobot setup --leave-local`, and
+  `XRobot: Generate LibXR Code`.
+
+## [2.0.2]
+
+### Fixed
+
+- Pin layout view: classify unused HPM `GPIO` pins as `free` and MSPM0 `Ground` pins as `power`,
+  map HPM peripheral kinds (`GPTMR`, `PWM`, `QEI`, `QEO`, `TRGM`, `ACMP`, `RDC`, `MCAN`,
+  `USBPHY`, `SEI`, `XPI`, `JTAG`, `EWDG`, `SOC`) to their matching categories, and look up
+  underscore-keyed HPM ALT modes (ignoring `null` analog entries) in the pin inspector.
+
 ## [2.0.1]
 
 ### Added

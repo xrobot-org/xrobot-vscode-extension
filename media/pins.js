@@ -922,8 +922,8 @@
 				line.append(el('span', 'cat', CATEGORY_NAMES[category]));
 				const chips = el('span', 'chips');
 				for (const fn of functions) {
-					const mode = entry.modes && entry.modes[fn.peripheral + '.' + fn.function];
-					const chip = el('button', 'chip-fn', fn.peripheral + ' ' + fn.function + (mode === undefined ? '' : ' (' + mode + ')'));
+					const mode = entry.modes?.[fn.peripheral + '.' + fn.function] ?? entry.modes?.[fn.peripheral + '_' + fn.function];
+					const chip = el('button', 'chip-fn', fn.peripheral + ' ' + fn.function + (mode == null ? '' : ' (' + mode + ')'));
 					chip.title = 'Show ' + fn.peripheral;
 					chip.addEventListener('click', () => selectPeripheral(fn.peripheral));
 					chips.append(chip);

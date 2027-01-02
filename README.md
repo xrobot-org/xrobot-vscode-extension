@@ -14,14 +14,16 @@ XRobot 与 LibXR 的 VS Code 扩展 / VS Code extension for XRobot and LibXR
 
 本扩展在 VS Code 的活动栏中提供 XRobot 和 LibXR 两个视图。XRobot 视图显示一个
 [XRobot](https://github.com/xrobot-org/XRobot) BSP 中的模块、配置和实例，模块和实例的修改通过
-`xrobot` 命令完成；LibXR 视图面向 STM32CubeMX 工程，显示 `libxr_config.yaml` 与内部 Flash 布局，并运行
+`xrobot` 命令完成；LibXR 视图面向 STM32CubeMX（`.ioc`）、TI SysConfig MSPM0（`.syscfg`）和
+HPM（`app.yaml` + `boards/*/*.hpmpc`）工程，显示 `libxr_config.yaml` 与引脚布局（STM32 另显示内部 Flash 布局），并运行
 [CodeGenerator](https://github.com/xrobot-org/LibXR_CppCodeGenerator) 的 `libxr` 命令。
 
 This extension adds two views to the VS Code activity bar, XRobot and LibXR. The XRobot view
 shows the Modules, configurations and instances of an [XRobot](https://github.com/xrobot-org/XRobot)
-BSP and changes Modules and instances through `xrobot` commands; the LibXR view works on STM32CubeMX
-projects, shows `libxr_config.yaml` and the internal Flash layout, and runs the `libxr` command of
-the [CodeGenerator](https://github.com/xrobot-org/LibXR_CppCodeGenerator).
+BSP and changes Modules and instances through `xrobot` commands; the LibXR view works on
+STM32CubeMX (`.ioc`), TI SysConfig MSPM0 (`.syscfg`), and HPM (`app.yaml` + `boards/*/*.hpmpc`)
+projects, shows `libxr_config.yaml` and the pin layout (plus the internal Flash layout on STM32),
+and runs the `libxr` command of the [CodeGenerator](https://github.com/xrobot-org/LibXR_CppCodeGenerator).
 
 ---
 
@@ -35,24 +37,24 @@ Install "XRobot" from the VS Code Marketplace, or download the `.vsix` file from
 [Releases](https://github.com/xrobot-org/xrobot-vscode-extension/releases) and use
 "Install from VSIX".
 
-扩展调用以下命令行工具，其安装方法见各自的 README：XRobot 视图需要 xrobot 1.0（`xrobot` 命令）和
-`git`，LibXR 视图需要 libxr 6.0.0（`libxr` 命令）。扩展在 `PATH`、pip 的用户脚本目录以及设置项
+扩展调用以下命令行工具，其安装方法见各自的 README：XRobot 视图需要 xrobot 1.0.2（`xrobot` 命令）和
+`git`，LibXR 视图需要 libxr 6.0.2（`libxr` 命令）。扩展在 `PATH`、pip 的用户脚本目录以及设置项
 `xrobot.cli.extraPath` 中查找这些命令。
 
 The extension calls these command-line tools, installed as their READMEs describe: the XRobot view
-needs xrobot 1.0 (the `xrobot` command) and `git`, the LibXR view needs libxr 6.0.0 (the `libxr`
+needs xrobot 1.0.2 (the `xrobot` command) and `git`, the LibXR view needs libxr 6.0.2 (the `libxr`
 command). The commands are looked up on `PATH`, in pip's per-user script directories and in the
 `xrobot.cli.extraPath` setting.
 
-扩展 2.0.0 用于 xrobot 1.0 的 BSP。命令行工具仍是 xrobot 0.3.1 时，先将 `xrobot` 和 `libxr` 升级到上述版本
+扩展 2.0.3（2.0.x）用于 xrobot 1.0.2 的 BSP。命令行工具仍是 xrobot 0.3.1 时，先将 `xrobot` 和 `libxr` 升级到上述版本
 并迁移 BSP。暂时还要打开 0.x 的 BSP 时，在扩展页面的齿轮菜单中通过 “Install Specific Version...” 安装 1.0.1，
-并关闭本扩展的 “Auto Update”；VS Code 默认自动更新扩展，2.0.0 发布后会替换 1.0.1。
+并关闭本扩展的 “Auto Update”；VS Code 默认自动更新扩展，2.0.x 发布后会替换 1.0.1。
 
-Extension 2.0.0 works with xrobot 1.0 BSPs. If the command-line tools are still xrobot 0.3.1,
+Extension 2.0.3 (2.0.x) works with xrobot 1.0.2 BSPs. If the command-line tools are still xrobot 0.3.1,
 first upgrade `xrobot` and `libxr` to the versions above and migrate the BSP. To keep opening
 0.x BSPs for a while, install 1.0.1 with "Install Specific Version..." in the gear menu of the
 extension page and turn off "Auto Update" for this extension; VS Code updates extensions
-automatically by default and would replace 1.0.1 with 2.0.0.
+automatically by default and would replace 1.0.1 with 2.0.x.
 
 ---
 
@@ -68,7 +70,7 @@ opened, each view shows content according to what the folder contains:
 | 视图 View | 适用的文件夹 | Folder | 内容来源 | Content from |
 | --- | --- | --- | --- | --- |
 | XRobot | 包含 `Modules/modules.yaml` 的 BSP | A BSP with `Modules/modules.yaml` | `xrobot describe`、`Modules/modules.yaml`、`Modules/sources.yaml` | `xrobot describe`, `Modules/modules.yaml`, `Modules/sources.yaml` |
-| LibXR | 根目录有 `*.ioc` 文件的 STM32CubeMX 工程 | An STM32CubeMX project with a `*.ioc` file at its root | `User/libxr_config.yaml`、`User/flash_map.hpp` | `User/libxr_config.yaml`, `User/flash_map.hpp` |
+| LibXR | STM32（`*.ioc`）、MSPM0（`*.syscfg`）或 HPM（`app.yaml` + `boards/*/*.hpmpc`）工程 | An STM32 (`*.ioc`), MSPM0 (`*.syscfg`), or HPM (`app.yaml` + `boards/*/*.hpmpc`) project | `User/libxr_config.yaml`、`libxr pins`（STM32 另含 `User/flash_map.hpp`） | `User/libxr_config.yaml`, `libxr pins` (plus `User/flash_map.hpp` on STM32) |
 
 ---
 
@@ -112,10 +114,10 @@ User/xrobot.yaml changed since it was read; reload and retry
 | 修改参数值 Change a value | `xrobot instance set --json ID PATH VALUE --if-match <sha256>` |
 | 切换构造函数 Switch the constructor | `xrobot instance set --json ID args LIST --if-match <sha256>` |
 | 重命名实例 Rename an instance | `xrobot instance rename ID NEW_ID` |
-| 添加 / 删除模块 Add / remove a Module | `xrobot module add owner/Repo[@ref]` / `xrobot module remove owner/Repo` |
+| 添加 / 删除模块 Add / remove a Module | `xrobot module add owner/Repo[@ref]`、`xrobot module add --path <dir>` / `xrobot module remove owner/Repo`、`xrobot module remove local/<Name>` |
 | 添加源 Add a source | `xrobot source add-source URL --priority N` |
 | 新建模块 Create a Module | `xrobot new-module` |
-| 同步模块 Sync Modules | `xrobot setup`、`xrobot setup --frozen`、`xrobot setup --update` |
+| 同步模块 Sync Modules | `xrobot setup`、`xrobot setup --frozen`、`xrobot setup --update`、`xrobot setup --leave-local <id>...` |
 | 格式化配置 Format configurations | `xrobot format`、`xrobot format --check` |
 
 修改源的 URL 或优先级、删除源时，扩展按 URL 修改 `Modules/sources.yaml` 中对应的条目并保留注释；
@@ -164,9 +166,10 @@ LibXR 视图自上而下是：芯片（型号、封装、引脚数，展开后�
 当前用的引脚为实线、其他候选为虚线，点引脚名在封装图上定位。在面板里选中外设（或点一个已选的引脚），侧栏里对应的外设
 也被选中。
 
-封装图：滚轮以光标为中心缩放（窗口窄、图在检查器上方时，滚轮滚动页面，Ctrl+滚轮缩放），按住拖动平移，双击回到完整视图（像 CubeMX）。已选的引脚按外设类别着色，标签是引脚名加上所选功能（`PA9 USART1.TX`）或 GPIO 的标签（`PC0 ACC_CS`）；
-左上角的圆点是 1 脚。搜索框按引脚名、信号或外设（如 `usart1 tx`）高亮匹配的引脚，图例可以按类别过滤。点击引脚
-显示它能承载的外设功能（按类别折叠），点击其中的外设名选中该外设。图中列出所有识别出的外设，包括 LibXR 没有对应
+封装图铺满整个面板，芯片表面标注型号、封装与引脚数。Search（展开搜索框）、Functions、Legend 与 Details 悬浮在图上方，
+缩放控件位于右下角。选中引脚或外设时，右侧打开 Details 检查器，点 Clear 关闭。滚轮以光标为中心缩放（窗口窄、图在检查器上方时，滚轮滚动页面，Ctrl+滚轮缩放），按住拖动平移，双击回到完整视图（像 CubeMX）。搜索框按引脚名、信号或外设（如 `usart1 tx`）高亮匹配的引脚，按 Enter / Shift+Enter 切换前后匹配项，按 Esc 关闭搜索框。选中引脚后可用方向键沿封装移动，按 Esc 取消选择。
+
+图中已选的引脚按外设类别着色，标签是引脚名加上所选功能（`PA9 USART1.TX`）或 GPIO 的标签（`PC0 ACC_CS`）；左上角的圆点是 1 脚，图例可以按类别过滤。点击引脚显示它能承载的外设功能（按类别折叠），点击其中的外设名选中该外设。图中列出所有识别出的外设，包括 LibXR 没有对应
 抽象的（ETH、FMC、OctoSPI 等）。MSPM0 的封装取自 SysConfig 工程（`.syscfg` 的 `--package`，或其 `--board` 对应的 LaunchPad），不用设置；`xrobot.libxr.package` 只用来覆盖它。面板本身只读。MSPM0 外设在 SysConfig 工程 `.syscfg` 中的设置（波特率、中断等）和它在 `libxr_config.yaml` 中的设置
 一起显示，前者只读，"Open in SysConfig" 启动独立版 SysConfig 修改它。
 
@@ -214,6 +217,7 @@ bars.
 | XRobot: Refresh All | 重新读取两个视图 / Reload both views |
 | XRobot: Collapse All Views | 折叠两个视图 / Collapse both views |
 | XRobot: Show Pin Layout | 打开封装图 / Open the package drawing |
+| XRobot: Generate LibXR Code | 生成 LibXR 代码（`libxr parse` + `libxr gen`）/ Generate LibXR code (`libxr parse` + `libxr gen`) |
 | XRobot: Select Product (xrobot gen -c) | 选择配置并生成头文件 / Select a configuration and generate the header |
 | XRobot: Add Module Instance | 添加实例 / Add an instance |
 | XRobot: Edit Module Instance | 修改实例 / Edit an instance |
@@ -238,7 +242,7 @@ bars.
 | `xrobot.cli.extraPath` | 查找命令行工具时追加的目录（PATH 语法）/ Extra directories for finding the CLIs (PATH syntax) |
 | `xrobot.cli.pythonPath` | 找不到命令时用于运行对应 Python 模块的解释器 / Interpreter that runs the Python module when a command is not found |
 | `xrobot.libxr.iocFile` | 使用的 `.ioc` 文件，留空时取根目录下的第一个 / The `.ioc` file to use; empty takes the first one at the root |
-| `xrobot.libxr.package` | 覆盖引脚布局中的芯片封装，留空即可（MSPM0 取自 SysConfig 工程）/ Overrides the package of the chip in the pin layout; leave empty (an MSPM0 takes it from its SysConfig project) |
+| `xrobot.libxr.package` | 覆盖引脚布局中的芯片封装，留空即可（MSPM0 取自 SysConfig 工程，HPM 取自 `.hpmpc`）/ Overrides the package of the chip in the pin layout; leave empty (an MSPM0 takes it from its SysConfig project, an HPM from its `.hpmpc` project) |
 | `xrobot.libxr.configPath` | `libxr_config.yaml` 的路径 / Path of `libxr_config.yaml` |
 | `xrobot.libxr.appMainPath` | `app_main.cpp` 的路径 / Path of `app_main.cpp` |
 | `xrobot.libxr.sysconfigTool` | MSPM0 用的 SysConfig 命令行工具（`SYSCONFIG_TOOL`，`sysconfig_cli.bat` 或 `sysconfig_cli.sh`），留空时用环境变量 / The SysConfig command-line tool for MSPM0 (`SYSCONFIG_TOOL`, `sysconfig_cli.bat` or `sysconfig_cli.sh`); empty uses the environment variable |
@@ -252,7 +256,7 @@ bars.
 $ npm ci
 $ npm run compile
 $ npm test
-  48 passing (2s)
+  107 passing (1s)
   1 pending
 ```
 

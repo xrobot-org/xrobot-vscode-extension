@@ -4,7 +4,17 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { parseLsRemote } from '../../cli/gitRefs';
-import { editSource, isProtectedSourceUrl, readModuleRequests, readSources } from '../../providers/workspaceFiles';
+import {
+	buildLeaveLocalQuickPickItems,
+	editSource,
+	isInsideBspRoot,
+	isProtectedSourceUrl,
+	localModuleId,
+	readLockedRemoteModules,
+	readModuleRequests,
+	readSources,
+	resolveBspPath,
+} from '../../providers/workspaceFiles';
 
 const OFFICIAL = 'https://xrobot.work/xrobot-modules/index.yaml';
 
@@ -104,16 +114,52 @@ suite('sources.yaml', () => {
 });
 
 suite('modules.yaml', () => {
-	test('string and mapping requests', () => {
-		withFile('xrobot: 1.0.0\nmodules:\n- a/B@same-or-dev\n- c/D\n- {id: e/F, ref: refs/tags/v1, context_ref: refs/heads/main}\n', (file) => {
-			const result = readModuleRequests(file);
-			assert.ok(result.ok);
-			assert.deepStrictEqual(result.value, [
-				{ id: 'a/B', ref: 'same-or-dev', plain: true },
-				{ id: 'c/D', plain: true },
-				{ id: 'e/F', ref: 'refs/tags/v1', plain: false },
-			]);
-		});
+	test('string, mapping, and local path requests', () => {
+		withFile(
+			"xrobot: 1.0.2\nmodules:\n- a/B@same-or-dev\n- c/D\n- {id: e/F, ref: refs/tags/v1, context_ref: refs/heads/main}\n- path: Modules/local/Heartbeat\n- path: ../shared/Sensor/\n- path: 'C:\\shared\\Motor\\'\n",
+			(file) => {
+				const result = readModuleRequests(file);
+				assert.ok(result.ok);
+				assert.deepStrictEqual(result.value, [
+					{ id: 'a/B', ref: 'same-or-dev', plain: true },
+					{ id: 'c/D', plain: true },
+					{ id: 'e/F', ref: 'refs/tags/v1', plain: false },
+					{ id: 'local/Heartbeat', plain: false, local: true, path: 'Modules/local/Heartbeat' },
+					{ id: 'local/Sensor', plain: false, local: true, path: '../shared/Sensor' },
+					{ id: 'local/Motor', plain: false, local: true, path: 'C:/shared/Motor' },
+				]);
+			},
+		);
+		assert.strictEqual(localModuleId('Modules/local/Heartbeat/'), 'local/Heartbeat');
+		assert.strictEqual(localModuleId('C:\\shared\\Heartbeat\\'), 'local/Heartbeat');
+	});
+
+	test('resolveBspPath keeps POSIX and Windows absolute paths instead of joining onto root', () => {
+		const root = path.resolve('/tmp/bsp');
+		assert.strictEqual(resolveBspPath(root, 'Modules/local/Heartbeat/Heartbeat.hpp'), path.resolve(root, 'Modules/local/Heartbeat/Heartbeat.hpp'));
+		assert.strictEqual(resolveBspPath(root, '/home/u/Heartbeat/Heartbeat.hpp'), path.normalize('/home/u/Heartbeat/Heartbeat.hpp'));
+		assert.strictEqual(resolveBspPath(root, 'C:/shared/Heartbeat/Heartbeat.hpp'), path.normalize('C:/shared/Heartbeat/Heartbeat.hpp'));
+		assert.strictEqual(resolveBspPath(root, '\\\\server\\share\\Heartbeat\\Heartbeat.hpp'), path.normalize('\\\\server\\share\\Heartbeat\\Heartbeat.hpp'));
+		assert.strictEqual(isInsideBspRoot(root, path.join(root, 'Modules', 'local', 'Heartbeat')), true);
+		assert.strictEqual(isInsideBspRoot(root, path.join(root, '..foo', 'Heartbeat')), true);
+		assert.strictEqual(isInsideBspRoot(root, path.resolve(root, '..', 'shared', 'Heartbeat')), false);
+		assert.strictEqual(isInsideBspRoot(root, root), false);
+	});
+
+	test('invalid or duplicate local module requests are rejected cleanly', () => {
+		for (const bad of [
+			'modules:\n- {path: Modules/local/A, ref: dev}\n',
+			'modules:\n- path: "   "\n',
+			'modules:\n- path: ".."\n',
+			'modules:\n- path: "C:/"\n',
+			'modules:\n- path: "Modules/bad;name"\n',
+			'modules:\n- path: Modules/local/Dup\n- path: ../other/Dup\n',
+		]) {
+			withFile(bad, (file) => {
+				const result = readModuleRequests(file);
+				assert.ok(!result.ok, `expected failure for: ${bad}`);
+			});
+		}
 	});
 
 	test('a malformed file is an error, not an empty list', () => {
@@ -128,5 +174,102 @@ suite('git ls-remote', () => {
 	test('branches and tags (peeled tags once)', () => {
 		const refs = parseLsRemote('1\trefs/heads/main\n2\trefs/heads/dev\n3\trefs/tags/v1.0\n4\trefs/tags/v1.0^{}\n5\trefs/tags/v1.1\n');
 		assert.deepStrictEqual(refs, { branches: ['dev', 'main'], tags: ['v1.1', 'v1.0'] });
+	});
+});
+
+suite('xrobot.lock (leave-local candidates)', () => {
+	const COMMIT_A = '0123456789abcdef0123456789abcdef01234567';
+	const COMMIT_B = 'fedcba9876543210fedcba9876543210fedcba98';
+
+	test('lists only remote Modules present in xrobot.lock, excluding unlocked modules.yaml requests and local entries', () => {
+		const bspDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xrobot-lock-bsp-'));
+		try {
+			fs.mkdirSync(path.join(bspDir, 'Modules'), { recursive: true });
+			fs.writeFileSync(
+				path.join(bspDir, 'Modules', 'modules.yaml'),
+				[
+					'xrobot: 1.0.2',
+					'modules:',
+					'- xrobot-org/BlinkLED@same-or-dev',
+					'- xrobot-org/NewlyAddedNotSetupYet@same-or-dev',
+					'- path: Modules/local/Heartbeat',
+					'',
+				].join('\n'),
+				'utf8',
+			);
+			fs.writeFileSync(
+				path.join(bspDir, 'xrobot.lock'),
+				[
+					'\uFEFFversion: 1',
+					'requests:',
+					'- id: xrobot-org/BlinkLED',
+					'  ref: same-or-dev',
+					'modules:',
+					'  xrobot-org/BlinkLED:',
+					`    commit: ${COMMIT_A}`,
+					'  xrobot-org/BMI088:',
+					`    commit: ${COMMIT_B}`,
+					'local:',
+					'  local/Heartbeat:',
+					'    path: Modules/local/Heartbeat',
+					'',
+				].join('\n'),
+				'utf8',
+			);
+
+			const requests = readModuleRequests(path.join(bspDir, 'Modules', 'modules.yaml'));
+			assert.ok(requests.ok);
+			assert.ok(requests.value.some((r) => r.id === 'xrobot-org/NewlyAddedNotSetupYet'));
+
+			const locked = readLockedRemoteModules(path.join(bspDir, 'xrobot.lock'));
+			assert.deepStrictEqual(locked, {
+				ok: true,
+				present: true,
+				value: [
+					{ id: 'xrobot-org/BlinkLED', commit: COMMIT_A },
+					{ id: 'xrobot-org/BMI088', commit: COMMIT_B },
+				],
+			});
+
+			const items = buildLeaveLocalQuickPickItems(locked.value, [
+				{ id: 'xrobot-org/BlinkLED', kind: 'remote', status: 'mismatch' },
+				{ id: 'local/Heartbeat', kind: 'local', status: 'ok' },
+			]);
+			assert.deepStrictEqual(items, [
+				{ label: 'xrobot-org/BlinkLED', description: `mismatch · ${COMMIT_A.slice(0, 12)}` },
+				{ label: 'xrobot-org/BMI088', description: COMMIT_B.slice(0, 12) },
+			]);
+		} finally {
+			fs.rmSync(bspDir, { recursive: true, force: true });
+		}
+	});
+
+	test('reports absent or empty remote lock sections cleanly', () => {
+		const bspDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xrobot-nolock-'));
+		try {
+			const lockPath = path.join(bspDir, 'xrobot.lock');
+			assert.deepStrictEqual(readLockedRemoteModules(lockPath), { ok: true, present: false, value: [] });
+
+			fs.writeFileSync(lockPath, 'version: 1\nmodules: {}\nlocal:\n  local/OnlyLocal:\n    path: Modules/local/OnlyLocal\n', 'utf8');
+			assert.deepStrictEqual(readLockedRemoteModules(lockPath), { ok: true, present: true, value: [] });
+		} finally {
+			fs.rmSync(bspDir, { recursive: true, force: true });
+		}
+	});
+
+	test('rejects unsupported, legacy, or flag-like lock entries', () => {
+		for (const bad of [
+			'version: 2\nmodules: {}\n',
+			'version: 1\nmodules: []\n',
+			`version: 1\nmodules:\n  --force/bad:\n    commit: ${COMMIT_A}\n`,
+			`version: 1\nmodules:\n  local/Heartbeat:\n    commit: ${COMMIT_A}\n`,
+			`version: 1\nmodules:\n  xrobot-org/Old:\n    directory: Old\n    commit: ${COMMIT_A}\n`,
+			'version: 1\nmodules:\n  xrobot-org/BadSha:\n    commit: not40hex\n',
+		]) {
+			withFile(bad, (file) => {
+				const res = readLockedRemoteModules(file);
+				assert.ok(!res.ok, `expected rejection for:\n${bad}`);
+			});
+		}
 	});
 });
